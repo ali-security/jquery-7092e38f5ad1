@@ -1348,6 +1348,59 @@ test("jQuery.parseHTML", function() {
 	equal( jQuery.parseHTML("<td><td>")[ 1 ].parentNode.nodeType, 11, "parentNode should be documentFragment" );
 });
 
+test("jQuery.parseHTML(<a href>) - gh-2965", function() {
+	expect( 1 );
+
+	var html = "<a href='test.html'></a>",
+		href = jQuery.parseHTML( html )[ 0 ].href;
+
+	ok( /\/test\.html$/.test( href ), "href is not lost after parsing anchor" );
+});
+
+if ( jQuery.support.createHTMLDocument ) {
+	asyncTest("jQuery.parseHTML", function() {
+		expect ( 1 );
+
+		Globals.register("parseHTMLError");
+
+		jQuery.globalEval("parseHTMLError = false;");
+		jQuery.parseHTML( "<img src=x onerror='parseHTMLError = true'>" );
+
+		window.setTimeout(function() {
+			start();
+			equal( window.parseHTMLError, false, "onerror eventhandler has not been called." );
+		}, 2000);
+	});
+}
+
+// Only browsers known to lack a usable document.implementation.createHTMLDocument
+// fall back to parsing into the current document
+if ( jQuery.support.createHTMLDocument !== false ) {
+	asyncTest("jQuery.parseHTML - inline event handlers are not executed without a context", function() {
+		expect( 3 );
+
+		var nodes;
+
+		Globals.register("parseHTMLInert");
+		Globals.register("parseHTMLControl");
+
+		jQuery.globalEval("parseHTMLInert = false; parseHTMLControl = false;");
+
+		nodes = jQuery.parseHTML( "<img src=x onerror='parseHTMLInert = true'>" );
+		notStrictEqual( nodes[ 0 ].ownerDocument, document,
+			"Nodes are parsed into a separate document when no context is given" );
+
+		// Control: the same payload parsed into the live document does run its handler
+		jQuery.parseHTML( "<img src=x onerror='parseHTMLControl = true'>", document );
+
+		window.setTimeout(function() {
+			start();
+			equal( window.parseHTMLControl, true, "onerror eventhandler is called for the live document" );
+			equal( window.parseHTMLInert, false, "onerror eventhandler has not been called without a context" );
+		}, 2000);
+	});
+}
+
 test("jQuery.parseJSON", function() {
 	expect( 20 );
 
